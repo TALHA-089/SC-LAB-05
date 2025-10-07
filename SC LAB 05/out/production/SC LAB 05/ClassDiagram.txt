@@ -1,0 +1,238 @@
+╔════════════════════════════════════════════════════════════════════════════╗
+║                      JAVA EMAIL SYSTEM - CLASS DIAGRAM                     ║
+╚════════════════════════════════════════════════════════════════════════════╝
+
+
+┌────────────────────────────────────────────────────────────────────────────┐
+│                              MailServer                                    │
+│                             «Singleton»                                    │
+├────────────────────────────────────────────────────────────────────────────┤
+│ - instance: MailServer                                    «static»         │
+│ - registeredClients: Map<String, MailClient>                               │
+├────────────────────────────────────────────────────────────────────────────┤
+│ - MailServer()                                            «private»        │
+│ + getInstance(): MailServer                               «static»         │
+│ + registerClient(client: MailClient): boolean                              │
+│ + unregisterClient(username: String): boolean                              │
+│ + isValidRecipient(username: String): boolean                              │
+│ + routeMessage(mailItem: MailItem): boolean                                │
+│ + getRegisteredUsernames(): List<String>                                   │
+│ + getClientCount(): int                                                    │
+└────────────────────────────────────────────────────────────────────────────┘
+                                      ▲
+                                      │
+                                      │ uses
+                                      │
+                                      │
+┌─────────────────────────────────────┴──────────────────────────────────────┐
+│                              MailClient                                    │
+├────────────────────────────────────────────────────────────────────────────┤
+│ - username: String                                                         │
+│ - inbox: List<MailItem>                                                    │
+│ - mailServer: MailServer                                                   │
+├────────────────────────────────────────────────────────────────────────────┤
+│ + MailClient(username: String)                                             │
+│ + getUsername(): String                                                    │
+│ + sendMessage(recipientUsername: String, message: String): boolean         │
+│ + receiveMessage(mailItem: MailItem): void                                 │
+│ + getInboxSize(): int                                                      │
+│ + isInboxEmpty(): boolean                                                  │
+│ + getMessage(index: int): MailItem                                         │
+│ + getAllMessages(): List<MailItem>                                         │
+│ + displayInbox(): void                                                     │
+│ + displayMessage(index: int): void                                         │
+│ + clearInbox(): void                                                       │
+│ + deleteMessage(index: int): boolean                                       │
+└────────────────────────────────────────────────────────────────────────────┘
+                                      │
+                                      │ contains 0..*
+                                      │
+                                      ▼
+┌────────────────────────────────────────────────────────────────────────────┐
+│                              MailItem                                      │
+├────────────────────────────────────────────────────────────────────────────┤
+│ - sender: String                                                           │
+│ - recipient: String                                                        │
+│ - message: String                                                          │
+├────────────────────────────────────────────────────────────────────────────┤
+│ + MailItem(sender: String, recipient: String, message: String)             │
+│ + getSender(): String                                                      │
+│ + getRecipient(): String                                                   │
+│ + getMessage(): String                                                     │
+│ + toString(): String                                                       │
+└────────────────────────────────────────────────────────────────────────────┘
+
+
+════════════════════════════════════════════════════════════════════════════
+                            RELATIONSHIP LEGEND
+════════════════════════════════════════════════════════════════════════════
+
+  ───►    Uses/Depends on
+  ◄───    Used by
+  ◆───    Composition (has-a, strong ownership)
+  ◇───    Aggregation (has-a, weak ownership)
+
+
+════════════════════════════════════════════════════════════════════════════
+                          KEY RELATIONSHIPS
+════════════════════════════════════════════════════════════════════════════
+
+1. MailClient uses MailServer (Dependency)
+   - Every MailClient has reference to singleton MailServer
+   - Uses server to route messages
+
+2. MailClient contains MailItems (Composition)
+   - MailClient owns its inbox
+   - Inbox is List<MailItem>
+   - When MailClient is destroyed, inbox is destroyed
+
+3. MailServer manages MailClients (Aggregation)
+   - Server maintains registry of clients
+   - Clients can exist independently of server
+   - Server stores Map<String, MailClient>
+
+
+════════════════════════════════════════════════════════════════════════════
+                          DESIGN PATTERNS USED
+════════════════════════════════════════════════════════════════════════════
+
+┌──────────────────────────────────────────────────────────────────────────┐
+│ SINGLETON PATTERN                                                        │
+├──────────────────────────────────────────────────────────────────────────┤
+│ Class:     MailServer                                                    │
+│ Purpose:   Ensure only one mail server exists                            │
+│ Benefits:  - Global access point                                         │
+│            - Controlled instance creation                                │
+│            - Shared state across all clients                             │
+└──────────────────────────────────────────────────────────────────────────┘
+
+
+════════════════════════════════════════════════════════════════════════════
+                        OBJECT INTERACTION FLOW
+════════════════════════════════════════════════════════════════════════════
+
+Send Message Sequence:
+
+    Alice                MailServer              Bob
+      │                      │                    │
+      │  1. sendMessage()    │                    │
+      ├─────────────────────►│                    │
+      │                      │                    │
+      │  2. routeMessage()   │                    │
+      ├─────────────────────►│                    │
+      │                      │                    │
+      │      3. validate     │                    │
+      │         recipient    │                    │
+      │                      │                    │
+      │      4. lookup Bob   │                    │
+      │                      │                    │
+      │                      │ 5. receiveMessage()│
+      │                      ├───────────────────►│
+      │                      │                    │
+      │                      │   6. add to inbox  │
+      │                      │                    ├──┐
+      │                      │                    │  │
+      │                      │                    │◄─┘
+      │                      │                    │
+      │  7. return true      │                    │
+      │◄─────────────────────┤                    │
+      │                      │                    │
+
+
+════════════════════════════════════════════════════════════════════════════
+                          DATA STRUCTURES
+════════════════════════════════════════════════════════════════════════════
+
+MailServer Storage:
+┌──────────────────────────────────────┐
+│ Map<String, MailClient>              │
+├──────────────────────────────────────┤
+│ Key (String)    │ Value (MailClient) │
+├─────────────────┼────────────────────┤
+│ "alice"         │ MailClient@1a2b    │
+│ "bob"           │ MailClient@3c4d    │
+│ "charlie"       │ MailClient@5e6f    │
+└──────────────────────────────────────┘
+
+MailClient Inbox:
+┌────────────────────────────────┐
+│ List<MailItem>                 │
+├────────────────────────────────┤
+│ [0] MailItem (from: bob)       │
+│ [1] MailItem (from: alice)     │
+│ [2] MailItem (from: charlie)   │
+└────────────────────────────────┘
+
+
+════════════════════════════════════════════════════════════════════════════
+                        ENCAPSULATION EXAMPLE
+════════════════════════════════════════════════════════════════════════════
+
+  PUBLIC INTERFACE                PRIVATE IMPLEMENTATION
+  ─────────────────              ───────────────────────
+
+  sendMessage()          ───►    - Create MailItem
+                                 - Validate input
+                                 - Call server.routeMessage()
+
+  displayInbox()         ───►    - Iterate through inbox
+                                 - Format each message
+                                 - Print to console
+
+  deleteMessage()        ───►    - Validate index
+                                 - Remove from ArrayList
+                                 - Return success status
+
+
+════════════════════════════════════════════════════════════════════════════
+                          VISIBILITY MODIFIERS
+════════════════════════════════════════════════════════════════════════════
+
+MailItem:
+  PRIVATE: sender, recipient, message          (Data hiding)
+  PUBLIC:  getSender(), getRecipient()         (Controlled access)
+
+MailServer:
+  PRIVATE: instance, registeredClients         (Encapsulation)
+  PRIVATE: MailServer() constructor            (Singleton enforcement)
+  PUBLIC:  getInstance(), routeMessage()       (Public interface)
+
+MailClient:
+  PRIVATE: username, inbox, mailServer         (Data protection)
+  PUBLIC:  sendMessage(), displayInbox()       (User operations)
+
+
+════════════════════════════════════════════════════════════════════════════
+                          MULTIPLICITY
+════════════════════════════════════════════════════════════════════════════
+
+MailServer  [1]     ←──uses──    [0..*]  MailClient
+"Exactly one server"            "Zero or more clients"
+
+MailClient  [1]     ─◆──contains──  [0..*]  MailItem
+"One client"                        "Zero or more messages"
+
+MailServer  [1]     ◇──manages──    [0..*]  MailClient  
+"One server"                        "Zero or more clients"
+
+
+════════════════════════════════════════════════════════════════════════════
+                              NOTES
+════════════════════════════════════════════════════════════════════════════
+
+1. Thread Safety: Current implementation is not thread-safe. For concurrent
+   access, synchronization would be needed on MailServer methods.
+
+2. Persistence: Messages are stored in memory only. No file/database storage.
+
+3. Scalability: HashMap provides O(1) lookup, ArrayList provides O(n) inbox
+   operations.
+
+4. Extension Points:
+   - Add timestamps to MailItem
+   - Implement message priorities
+   - Add read/unread status
+   - Implement message search
+   - Add spam filtering
+
+════════════════════════════════════════════════════════════════════════════
